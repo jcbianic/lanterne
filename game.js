@@ -4,13 +4,55 @@
   const $ = (id) => document.getElementById(id);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* ---------- Sound: soft chimes in a minor pentatonic, made on the fly ---------- */
+  const NOTES = [440, 523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66];
+  let ac = null, master = null, wet = null, muted = false, lastNote = 3;
+  function audio() {
+    if (ac) return ac;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ac = new AC();
+    master = ac.createGain(); master.gain.value = .8; master.connect(ac.destination);
+    // a short echo, filtered, for the cave
+    const delay = ac.createDelay(); delay.delayTime.value = .33;
+    const fb = ac.createGain(); fb.gain.value = .42;
+    const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1800;
+    wet = ac.createGain(); wet.gain.value = .35;
+    wet.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(master);
+    return ac;
+  }
+  function voice(freq, at, dur, vol) {
+    if (muted || !audio()) return;
+    const t = at || ac.currentTime;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + .01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const o = ac.createOscillator(); o.type = "sine"; o.frequency.value = freq;
+    const o2 = ac.createOscillator(); o2.type = "sine"; o2.frequency.value = freq * 3.01;
+    const g2 = ac.createGain(); g2.gain.value = .12;
+    o.connect(g); o2.connect(g2); g2.connect(g);
+    g.connect(master); g.connect(wet);
+    o.start(t); o2.start(t); o.stop(t + dur + .05); o2.stop(t + dur + .05);
+  }
+  function chime() {
+    lastNote = Math.max(0, Math.min(NOTES.length - 1, lastNote + [-2, -1, 1, 2][(Math.random() * 4) | 0]));
+    voice(NOTES[lastNote], 0, 1.8, .13);
+  }
+  function arpeggio(list, step, vol) { if (muted || !audio()) return; list.forEach((f, i) => voice(f, ac.currentTime + i * step, 2.2, vol)); }
+
   /* ---------- The cave ---------- */
   const CS = 32;                       // a cell, in world units
   const cv = $("cv"), ctx = cv.getContext("2d");
   const dark = document.createElement("canvas"), dctx = dark.getContext("2d");
   let W = 0, H = 0, dpr = 1, scale = 1, camX = 0, camY = 0;
   let cols = 0, rows = 0, grid = null, rock = null, exit = null, flies = [], motes = [], pops = [];
-  const game = { mode: "title", depth: 1, total: 0, caught: 0, need: 0, oil: 1, t: 0, fade: 0, fadeDir: 0, dying: 0, open: false };
+  // The best run is kept in this browser only
+  const store = {
+    get: () => { try { return JSON.parse(localStorage.getItem("lanterne.best")) || { flies: 0, depth: 0 }; } catch (e) { return { flies: 0, depth: 0 }; } },
+    set: (v) => { try { localStorage.setItem("lanterne.best", JSON.stringify(v)); } catch (e) { /* private mode: no record, still playable */ } },
+  };
+  const game = { best: store.get(), mode: "title", depth: 1, total: 0, caught: 0, need: 0, oil: 1, t: 0, fade: 0, fadeDir: 0, dying: 0, open: false };
   const me = { x: 0, y: 0, fx: 1, fy: 0, step: 0 };
 
   const idx = (x, y) => y * cols + x;
@@ -174,11 +216,14 @@
   window.addEventListener("keydown", (e) => {
     const k = keyName(e);
     if (DIRS[k]) { if (game.mode === "play") { e.preventDefault(); keys.add(k); } return; }
-    const onButton = document.activeElement && document.activeElement.tagName === "BUTTON";
-    if (k === " " && game.mode === "title" && !onButton) { e.preventDefault(); start(); }
+    if (k === " " || k === "Escape" || k === "p") {
+      const onButton = document.activeElement && document.activeElement.tagName === "BUTTON";
+      if (game.mode === "play") { e.preventDefault(); pause(); }
+      else if (game.mode === "pause" && k !== "Escape" && !onButton) { e.preventDefault(); resume(); }
+      else if (game.mode === "title" && k === " " && !onButton) { e.preventDefault(); start(); }
+    } else if (k === "m" && !e.metaKey && !e.ctrlKey) toggleMute();
   });
   window.addEventListener("keyup", (e) => keys.delete(keyName(e)));
-  window.addEventListener("blur", () => { keys.clear(); pointer = null; });
   function aim(e) { const r = cv.getBoundingClientRect(); pointer = { x: e.clientX - r.left, y: e.clientY - r.top }; }
   cv.addEventListener("pointerdown", (e) => { if (game.mode !== "play") return; cv.setPointerCapture(e.pointerId); aim(e); });
   cv.addEventListener("pointermove", (e) => { if (pointer) aim(e); });
@@ -213,10 +258,10 @@
     if (game.mode === "play") {
       move(dt);
       game.oil = Math.max(0, game.oil - dt * (.021 + game.depth * .004));
-      if (game.oil <= 0) { game.mode = "dying"; game.dying = 0; }
+      if (game.oil <= 0) { game.mode = "dying"; game.dying = 0; voice(220, 0, 2.4, .1); voice(164.8, ac ? ac.currentTime + .25 : 0, 2.6, .09); }
     } else if (game.mode === "dying") {
       game.dying += dt;
-      if (game.dying > 1.4) return out();
+      if (game.dying > 1.4) return over();
     }
     for (const f of flies) {
       if (f.st === "free") {
@@ -248,6 +293,7 @@
       if (game.fade >= 1 && game.fadeDir > 0) {
         game.fade = 1; game.fadeDir = -1; game.depth++;
         newCave(game.depth); game.oil = Math.min(1, game.oil + .3); camera(true);
+        arpeggio([110, 164.8, 220], .18, .08);
       } else if (game.fade <= 0 && game.fadeDir < 0) { game.fade = 0; game.fadeDir = 0; }
     }
     hud();
@@ -257,8 +303,10 @@
     f.st = "caught"; f.t = 0;
     game.caught++; game.total++;
     game.oil = Math.min(1, game.oil + .17);
+    chime();
     if (game.caught === game.need) {
       game.open = true;
+      arpeggio([523.25, 659.25, 783.99, 1046.5], .12, .09);
       pops.push({ text: "The passage glows", x: me.x, y: me.y - CS * 1.2, life: 1.4 });
     }
   }
@@ -380,27 +428,66 @@
 
   function veil(id) { document.querySelectorAll(".veil").forEach((v) => (v.hidden = v.id !== id)); }
   function start() {
+    audio(); if (ac && ac.state === "suspended") ac.resume();
     Object.assign(game, { depth: 1, total: 0, oil: 1, t: 0, fade: 0, fadeDir: 0, dying: 0 });
     pops = [];
     newCave(1); camera(true);
     game.mode = "play"; veil(null); keys.clear(); pointer = null;
-    cv.focus({ preventScroll: true });
+    $("pauseBtn").disabled = false; cv.focus({ preventScroll: true });
     hud(); loop();
   }
-  // The light went out: back to the cave's mouth, ready for another try
-  function out() {
-    game.mode = "title"; cancelAnimationFrame(raf); render();
-    $("startTitle").textContent = "The light went out";
-    $("startLabel").textContent = "Light it again";
-    $("startText").textContent = "Your lantern burned dry after " + game.total + (game.total === 1 ? " firefly" : " fireflies") + ", " + game.depth + (game.depth === 1 ? " cave" : " caves") + " deep. Light it again: a new cave waits.";
-    veil("vStart"); $("startBtn").focus({ preventScroll: true });
-    hud();
+  function pause() {
+    if (game.mode !== "play") return;
+    game.mode = "pause"; cancelAnimationFrame(raf); keys.clear(); pointer = null;
+    veil("vPause"); setPauseIcon(); $("resumeBtn").focus({ preventScroll: true });
+  }
+  function resume() {
+    if (game.mode !== "pause") return;
+    if (ac && ac.state === "suspended") ac.resume();
+    game.mode = "play"; veil(null); setPauseIcon(); cv.focus({ preventScroll: true }); loop();
+  }
+  function setPauseIcon() {
+    const b = $("pauseBtn"), p = game.mode === "pause";
+    b.querySelector("use").setAttribute("href", p ? "#i-play" : "#i-pause");
+    b.setAttribute("aria-label", p ? "Resume" : "Pause");
+  }
+  // The light went out: the run's count, and the record kept in this browser
+  function over() {
+    game.mode = "over"; cancelAnimationFrame(raf); render();
+    $("pauseBtn").disabled = true; setPauseIcon();
+    const b = game.best, rec = game.total > b.flies;
+    if (rec || game.depth > b.depth) { game.best = { flies: Math.max(b.flies, game.total), depth: Math.max(b.depth, game.depth) }; store.set(game.best); }
+    $("finalFlies").textContent = game.total;
+    $("finalDepth").textContent = game.depth;
+    $("finalDepthLbl").textContent = game.depth === 1 ? "cave deep" : "caves deep";
+    $("overBest").innerHTML = rec && game.total > 0 ? '<span class="record">Your brightest run yet</span>' : bestText();
+    veil("vOver"); $("againBtn").focus({ preventScroll: true });
+    bestStart(); hud();
+  }
+  function bestText() { return "Best: " + game.best.flies + (game.best.flies === 1 ? " firefly, " : " fireflies, ") + game.best.depth + (game.best.depth === 1 ? " cave deep" : " caves deep"); }
+  function bestStart() { $("bestStart").textContent = game.best.flies ? bestText() : ""; }
+
+  function toggleMute() {
+    muted = !muted;
+    const b = $("muteBtn");
+    b.setAttribute("aria-pressed", muted);
+    b.setAttribute("aria-label", muted ? "Unmute" : "Mute");
+    b.querySelector("use").setAttribute("href", muted ? "#i-mute" : "#i-sound");
   }
 
   $("startBtn").addEventListener("click", start);
+  $("muteBtn").addEventListener("click", toggleMute);
+  $("pauseBtn").addEventListener("click", () => (game.mode === "play" ? pause() : resume()));
+  $("resumeBtn").addEventListener("click", resume);
+  $("quitBtn").addEventListener("click", () => { game.mode = "dying"; game.dying = 2; update(0); });
+  $("againBtn").addEventListener("click", start);
+  // the cave waits while you look away
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+  window.addEventListener("blur", pause);
   new ResizeObserver(() => resize()).observe($("stage"));
 
   // A first cave already drawn behind the title, so the window is never empty at rest
-  newCave(1); hud(); resize(); camera(true); render();
+  newCave(1); bestStart(); hud(); resize(); camera(true); render();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (game.mode === "title") render(); });
   window.__lanterne = { game, me, get flies() { return flies; }, get exit() { return exit; }, get cave() { return { cols, rows }; } };
 })();

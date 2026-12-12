@@ -14,11 +14,17 @@ Fireflies glimmer in the dark. Walk into one to catch it: it refills your lanter
 
 Once you have caught enough fireflies in a cave, its passage glows blue. Step into it to go deeper. Deeper caves are larger, hold more fireflies, and burn your oil faster.
 
+When the light goes out, you see how many fireflies you caught and how deep you went. Your best run is kept in your browser's local storage, and nowhere else.
+
 ## Controls
 
 | Action | Keyboard | Mouse or touch |
 |---|---|---|
 | Walk | Arrow keys, or WASD (ZQSD also works) | Hold where you want to go |
+| Pause or resume | Space, P, or Escape to pause | Pause button |
+| Sound on or off | M | Sound button |
+
+The game pauses by itself when you switch tabs or windows. The chimes are synthesized in the browser: there are no sound files.
 
 ## Files
 

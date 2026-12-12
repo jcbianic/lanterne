@@ -10,6 +10,9 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
 </svg>
 
@@ -24,6 +27,10 @@
       <div class="stat" title="Fireflies caught in this cave, out of those needed to open the passage"><b class="fly" id="flies">0</b><span class="lbl">/ <span id="need">0</span> fireflies</span></div>
       <div class="stat"><span class="lbl">depth</span><b id="depth">1</b></div>
       <div class="oil" id="oil"><span class="lbl">oil</span><span class="oil__track" role="meter" aria-label="Lantern oil" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="oilMeter"><span class="oil__fill" id="oilFill"></span></span></div>
+      <div class="tools">
+        <button class="tool" id="pauseBtn" aria-label="Pause" disabled><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
+        <button class="tool" id="muteBtn" aria-label="Mute" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg></button>
+      </div>
     </div>
     <div class="stage" id="stage">
       <canvas id="cv" aria-label="A dark cave seen from above. Your lantern lights a circle around you; fireflies glimmer in the dark."></canvas>
@@ -31,14 +38,34 @@
 
     <div class="veil" id="vStart">
       <div class="veil__body">
-        <h2 id="startTitle">Follow the fireflies</h2>
-        <p id="startText">The cave is dark and your lantern is burning down. Catch fireflies to keep it lit, then find the passage that leads deeper.</p>
+        <h2>Follow the fireflies</h2>
+        <p>The cave is dark and your lantern is burning down. Catch fireflies to keep it lit, then find the passage that leads deeper.</p>
         <div class="keys">
           <span class="desk"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</span>
           <span class="desk">or hold the mouse where you want to go</span>
           <span class="touch">Touch and hold where you want to go</span>
+          <span class="desk"><kbd>Space</kbd> pause</span>
+          <span class="desk"><kbd>M</kbd> sound</span>
         </div>
-        <div class="actions"><button class="btn" id="startBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="startLabel">Light the lantern</span></button></div>
+        <div class="actions"><button class="btn" id="startBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Light the lantern</button></div>
+        <div class="best" id="bestStart"></div>
+      </div>
+    </div>
+
+    <div class="veil" id="vPause" hidden>
+      <div class="veil__body">
+        <h2>A quiet moment</h2>
+        <p>The cave waits, and so does your flame. Pick it up whenever you like.</p>
+        <div class="actions"><button class="btn" id="resumeBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Resume</button><button class="btn btn--quiet" id="quitBtn">Give up</button></div>
+      </div>
+    </div>
+
+    <div class="veil" id="vOver" hidden>
+      <div class="veil__body" role="status">
+        <h2>The light went out</h2>
+        <div class="final"><div><b class="fly" id="finalFlies">0</b><span>fireflies</span></div><div><b id="finalDepth">1</b><span id="finalDepthLbl">caves deep</span></div></div>
+        <div class="best" id="overBest"></div>
+        <div class="actions"><button class="btn" id="againBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Light it again</button></div>
       </div>
     </div>
   </div>
