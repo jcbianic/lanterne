@@ -21,7 +21,8 @@
 <main>
   <div class="sheet">
     <div class="hud">
-      <div class="stat" title="Fireflies caught on this run"><b class="fly" id="flies">0</b><span class="lbl">fireflies</span></div>
+      <div class="stat" title="Fireflies caught in this cave, out of those needed to open the passage"><b class="fly" id="flies">0</b><span class="lbl">/ <span id="need">0</span> fireflies</span></div>
+      <div class="stat"><span class="lbl">depth</span><b id="depth">1</b></div>
       <div class="oil" id="oil"><span class="lbl">oil</span><span class="oil__track" role="meter" aria-label="Lantern oil" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="oilMeter"><span class="oil__fill" id="oilFill"></span></span></div>
     </div>
     <div class="stage" id="stage">
@@ -31,7 +32,7 @@
     <div class="veil" id="vStart">
       <div class="veil__body">
         <h2 id="startTitle">Follow the fireflies</h2>
-        <p id="startText">The cave is dark and your lantern is burning down. Catch fireflies to keep it lit.</p>
+        <p id="startText">The cave is dark and your lantern is burning down. Catch fireflies to keep it lit, then find the passage that leads deeper.</p>
         <div class="keys">
           <span class="desk"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</span>
           <span class="desk">or hold the mouse where you want to go</span>
@@ -44,9 +45,10 @@
 
   <div class="legend" aria-label="What you meet in the cave">
     <span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#d8ff7a" opacity=".18"/><circle cx="10" cy="10" r="4" fill="#d8ff7a" opacity=".45"/><circle cx="10" cy="10" r="2" fill="#f4ffd6"/></svg>a firefly: catch it, it refills your lantern</span>
-    <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5c2.6 3.2 4.6 5.6 4.6 8.4a4.6 4.6 0 0 1-9.2 0c0-2.8 2-5.2 4.6-8.4z" fill="#ffb54a"/><path d="M10 9c1 1.2 1.8 2.2 1.8 3.2a1.8 1.8 0 0 1-3.6 0c0-1 .8-2 1.8-3.2z" fill="#fff1c9"/></svg>the oil: burns all the time</span>
+    <span><svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="11" rx="7" ry="6" fill="none" stroke="#8fd6ff" stroke-width="1.6"/><ellipse cx="10" cy="11" rx="3.6" ry="3" fill="#8fd6ff" opacity=".5"/></svg>the passage: opens once you have caught enough fireflies, leads deeper</span>
+    <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5c2.6 3.2 4.6 5.6 4.6 8.4a4.6 4.6 0 0 1-9.2 0c0-2.8 2-5.2 4.6-8.4z" fill="#ffb54a"/><path d="M10 9c1 1.2 1.8 2.2 1.8 3.2a1.8 1.8 0 0 1-3.6 0c0-1 .8-2 1.8-3.2z" fill="#fff1c9"/></svg>the oil: burns all the time, faster in deeper caves</span>
   </div>
-  <p class="foot">Every cave is drawn anew: no two walks are alike.</p>
+  <p class="foot">Every cave is drawn anew: no two descents are alike.</p>
 </main>
 
 <script src="game.js"></script>

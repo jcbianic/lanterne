@@ -9,8 +9,8 @@
   const cv = $("cv"), ctx = cv.getContext("2d");
   const dark = document.createElement("canvas"), dctx = dark.getContext("2d");
   let W = 0, H = 0, dpr = 1, scale = 1, camX = 0, camY = 0;
-  let cols = 0, rows = 0, grid = null, rock = null, flies = [], motes = [];
-  const game = { mode: "title", depth: 1, total: 0, oil: 1, t: 0, dying: 0 };
+  let cols = 0, rows = 0, grid = null, rock = null, exit = null, flies = [], motes = [], pops = [];
+  const game = { mode: "title", depth: 1, total: 0, caught: 0, need: 0, oil: 1, t: 0, fade: 0, fadeDir: 0, dying: 0, open: false };
   const me = { x: 0, y: 0, fx: 1, fy: 0, step: 0 };
 
   const idx = (x, y) => y * cols + x;
@@ -77,8 +77,13 @@
     const [sx, sy] = open[(Math.random() * open.length) | 0];
     me.x = (sx + .5) * CS; me.y = (sy + .5) * CS;
     const d = distances(sx, sy);
+    // the passage lies at the far end of the cave, as many steps away as the rock allows
+    let far = open[0];
+    open.forEach((c) => { if (d[idx(c[0], c[1])] > d[idx(far[0], far[1])]) far = c; });
+    exit = { x: (far[0] + .5) * CS, y: (far[1] + .5) * CS };
     // fireflies keep their distance from you and from each other
     const count = 9 + Math.min(depth, 6);
+    game.need = Math.min(count - 2, 5 + depth);
     flies = [];
     const pool = open.filter((c) => d[idx(c[0], c[1])] > 5).sort(() => Math.random() - .5);
     for (const [x, y] of pool) {
@@ -87,6 +92,7 @@
       if (flies.some((f) => Math.hypot(f.hx - wx, f.hy - wy) < CS * 4.5)) continue;
       flies.push({ x: wx, y: wy, hx: wx, hy: wy, a: Math.random() * 6.3, ph: Math.random() * 6.3, st: "free", t: 0 });
     }
+    game.caught = 0; game.open = false;
     motes = [];
     for (let i = 0; i < 46; i++) motes.push(mote());
     paintRock();
@@ -229,21 +235,38 @@
         if (f.t > 2.6) f.st = "gone";
       }
     }
+    if (game.mode === "play" && game.open && Math.hypot(exit.x - me.x, exit.y - me.y) < CS * .7 && !game.fadeDir) game.fadeDir = 1;
     for (const m of motes) {
       m.x += m.vx * dt; m.y += m.vy * dt;
       if (Math.abs(m.x - me.x) > CS * 8 || Math.abs(m.y - me.y) > CS * 6) Object.assign(m, mote());
+    }
+    for (const p of pops) { p.life -= dt * .5; p.y -= dt * 14; }
+    pops = pops.filter((p) => p.life > 0);
+    // through the passage: fade to black, a deeper cave, a little oil back, fade in
+    if (game.fadeDir) {
+      game.fade += game.fadeDir * dt * 2.2;
+      if (game.fade >= 1 && game.fadeDir > 0) {
+        game.fade = 1; game.fadeDir = -1; game.depth++;
+        newCave(game.depth); game.oil = Math.min(1, game.oil + .3); camera(true);
+      } else if (game.fade <= 0 && game.fadeDir < 0) { game.fade = 0; game.fadeDir = 0; }
     }
     hud();
   }
 
   function catchFly(f) {
     f.st = "caught"; f.t = 0;
-    game.total++;
+    game.caught++; game.total++;
     game.oil = Math.min(1, game.oil + .17);
+    if (game.caught === game.need) {
+      game.open = true;
+      pops.push({ text: "The passage glows", x: me.x, y: me.y - CS * 1.2, life: 1.4 });
+    }
   }
 
   function hud() {
-    $("flies").textContent = game.total;
+    $("flies").textContent = game.caught;
+    $("need").textContent = game.need;
+    $("depth").textContent = game.depth;
     $("oilFill").style.transform = "scaleX(" + game.oil.toFixed(3) + ")";
     $("oilMeter").setAttribute("aria-valuenow", Math.round(game.oil * 100));
     $("oil").toggleAttribute("data-low", game.oil < .22 && game.mode === "play");
@@ -266,6 +289,13 @@
     ctx.fillStyle = "#050406"; ctx.fillRect(0, 0, W, H);
     ctx.save(); ctx.scale(scale, scale); ctx.translate(-camX, -camY);
     ctx.drawImage(rock, 0, 0);
+    // the passage: a ring of stones around a dark hole, blue once open
+    ctx.fillStyle = "#020203"; ctx.beginPath(); ctx.ellipse(exit.x, exit.y, CS * .48, CS * .4, 0, 0, 6.3); ctx.fill();
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * 6.283;
+      ctx.fillStyle = game.open ? "#9fdcff" : "#5e4a38";
+      ctx.beginPath(); ctx.arc(exit.x + Math.cos(a) * CS * .62, exit.y + Math.sin(a) * CS * .52, CS * .11, 0, 6.3); ctx.fill();
+    }
     // dust in the air
     ctx.fillStyle = "rgba(255,232,196,.4)";
     for (const m of motes) { ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, 6.3); ctx.fill(); }
@@ -278,7 +308,7 @@
     ctx.fillStyle = "#fff0c4"; ctx.beginPath(); ctx.arc(lx, ly, CS * .09, 0, 6.3); ctx.fill();
     ctx.restore();
 
-    // darkness, with holes: the lantern, each firefly's small glow
+    // darkness, with holes: the lantern, each firefly's small glow, the open passage
     dctx.setTransform(1, 0, 0, 1, 0, 0);
     dctx.globalCompositeOperation = "source-over";
     dctx.clearRect(0, 0, dark.width, dark.height);
@@ -286,12 +316,14 @@
     dctx.globalCompositeOperation = "destination-out";
     hole(me.x, me.y, R, 1);
     for (const f of flies) if (f.st !== "gone") hole(f.x, f.y, CS * 1.25, .42 * blink(f));
+    if (game.open) hole(exit.x, exit.y, CS * 2.1, .6 + .1 * Math.sin(game.t * 2));
     ctx.drawImage(dark, 0, 0, W, H);
 
-    // light: the lantern's warm tint, the fireflies' sparks
+    // light: the lantern's warm tint, the passage's glow, the fireflies' sparks
     ctx.globalCompositeOperation = "lighter";
     glow(lx, ly, R * .75, "255,150,60", .22);
     glow(lx, ly, CS * .5, "255,220,150", .5 * Math.min(1, R / CS));
+    if (game.open) glow(exit.x, exit.y, CS * 1.3, "120,200,255", .35 + .1 * Math.sin(game.t * 2));
     for (const f of flies) {
       if (f.st === "gone") continue;
       const b = blink(f) * (f.st === "caught" ? Math.max(0, 1 - f.t / 2.6) : 1);
@@ -299,6 +331,27 @@
       glow(f.x, f.y, CS * .13, "245,255,215", .95 * b);
     }
     ctx.globalCompositeOperation = "source-over";
+    // where the open passage lies, when it is off screen
+    if (game.open && game.mode === "play") edgeMark(sx(exit.x), sy(exit.y));
+    // words that float up
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.font = "italic " + Math.round(Math.max(20, CS * scale * .62)) + "px " + getComputedStyle(document.body).getPropertyValue("--serif");
+    for (const p of pops) {
+      const half = ctx.measureText(p.text).width / 2 + 12, X = Math.max(half, Math.min(W - half, sx(p.x)));
+      ctx.globalAlpha = Math.min(1, p.life * 1.5); ctx.fillStyle = "#cfeeff"; ctx.fillText(p.text, X, Math.max(90, sy(p.y)));
+    }
+    ctx.globalAlpha = 1;
+    if (game.fade > 0) { ctx.fillStyle = "rgba(4,3,6," + game.fade + ")"; ctx.fillRect(0, 0, W, H); }
+  }
+  function edgeMark(x, y) {
+    const m = 26, top = 60;
+    if (x > m && y > m + top && x < W - m && y < H - m) return;
+    const a = Math.atan2(y - H / 2, x - W / 2);
+    const px = Math.max(m, Math.min(W - m, x)), py = Math.max(m + top, Math.min(H - m, y));
+    ctx.save(); ctx.translate(px, py); ctx.rotate(a);
+    ctx.strokeStyle = "rgba(160,220,255,.9)"; ctx.lineWidth = 2.2; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(4, 0); ctx.lineTo(-6, 8); ctx.stroke();
+    ctx.restore();
   }
   function blink(f) { return reduce ? .85 : .55 + .45 * Math.sin(game.t * 2.3 + f.ph) ** 2; }
   function hole(x, y, r, a) {
@@ -327,7 +380,8 @@
 
   function veil(id) { document.querySelectorAll(".veil").forEach((v) => (v.hidden = v.id !== id)); }
   function start() {
-    Object.assign(game, { depth: 1, total: 0, oil: 1, t: 0, dying: 0 });
+    Object.assign(game, { depth: 1, total: 0, oil: 1, t: 0, fade: 0, fadeDir: 0, dying: 0 });
+    pops = [];
     newCave(1); camera(true);
     game.mode = "play"; veil(null); keys.clear(); pointer = null;
     cv.focus({ preventScroll: true });
@@ -338,7 +392,7 @@
     game.mode = "title"; cancelAnimationFrame(raf); render();
     $("startTitle").textContent = "The light went out";
     $("startLabel").textContent = "Light it again";
-    $("startText").textContent = "Your lantern burned dry after " + game.total + (game.total === 1 ? " firefly" : " fireflies") + ". Light it again: a new cave waits.";
+    $("startText").textContent = "Your lantern burned dry after " + game.total + (game.total === 1 ? " firefly" : " fireflies") + ", " + game.depth + (game.depth === 1 ? " cave" : " caves") + " deep. Light it again: a new cave waits.";
     veil("vStart"); $("startBtn").focus({ preventScroll: true });
     hud();
   }
@@ -348,5 +402,5 @@
 
   // A first cave already drawn behind the title, so the window is never empty at rest
   newCave(1); hud(); resize(); camera(true); render();
-  window.__lanterne = { game, me, get flies() { return flies; }, get cave() { return { cols, rows }; } };
+  window.__lanterne = { game, me, get flies() { return flies; }, get exit() { return exit; }, get cave() { return { cols, rows }; } };
 })();

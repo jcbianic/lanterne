@@ -12,6 +12,8 @@ Your lantern burns oil all the time, and its halo shrinks as the oil runs low. W
 
 Fireflies glimmer in the dark. Walk into one to catch it: it refills your lantern and adds to your score.
 
+Once you have caught enough fireflies in a cave, its passage glows blue. Step into it to go deeper. Deeper caves are larger, hold more fireflies, and burn your oil faster.
+
 ## Controls
 
 | Action | Keyboard | Mouse or touch |
