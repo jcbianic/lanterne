@@ -9,8 +9,8 @@
   const cv = $("cv"), ctx = cv.getContext("2d");
   const dark = document.createElement("canvas"), dctx = dark.getContext("2d");
   let W = 0, H = 0, dpr = 1, scale = 1, camX = 0, camY = 0;
-  let cols = 0, rows = 0, grid = null, rock = null, motes = [];
-  const game = { mode: "title", depth: 1, oil: 1, t: 0, dying: 0 };
+  let cols = 0, rows = 0, grid = null, rock = null, flies = [], motes = [];
+  const game = { mode: "title", depth: 1, total: 0, oil: 1, t: 0, dying: 0 };
   const me = { x: 0, y: 0, fx: 1, fy: 0, step: 0 };
 
   const idx = (x, y) => y * cols + x;
@@ -18,7 +18,7 @@
   const wallAt = (wx, wy) => wallCell(Math.floor(wx / CS), Math.floor(wy / CS));
   const roomy = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (wallCell(x + i, y + j)) return false; return true; };
 
-  // Caves by cellular automaton; keep only the largest open region, so every corner can be reached
+  // Caves by cellular automaton; keep only the largest open region, so every firefly can be reached
   function carve(depth) {
     cols = Math.min(72, 40 + depth * 6); rows = Math.min(46, 28 + depth * 3);
     for (let attempt = 0; attempt < 30; attempt++) {
@@ -56,12 +56,37 @@
     }
   }
 
+  // Steps from a cell to every other one, walking around the rock
+  function distances(sx, sy) {
+    const d = new Int32Array(cols * rows).fill(-1), q = [idx(sx, sy)];
+    d[q[0]] = 0;
+    for (let h = 0; h < q.length; h++) {
+      const c = q[h], x = c % cols, y = (c / cols) | 0;
+      for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + i, ny = y + j;
+        if (!wallCell(nx, ny) && d[idx(nx, ny)] < 0) { d[idx(nx, ny)] = d[c] + 1; q.push(idx(nx, ny)); }
+      }
+    }
+    return d;
+  }
+
   function newCave(depth) {
     carve(depth);
     const open = [];
     for (let y = 1; y < rows - 1; y++) for (let x = 1; x < cols - 1; x++) if (roomy(x, y)) open.push([x, y]);
     const [sx, sy] = open[(Math.random() * open.length) | 0];
     me.x = (sx + .5) * CS; me.y = (sy + .5) * CS;
+    const d = distances(sx, sy);
+    // fireflies keep their distance from you and from each other
+    const count = 9 + Math.min(depth, 6);
+    flies = [];
+    const pool = open.filter((c) => d[idx(c[0], c[1])] > 5).sort(() => Math.random() - .5);
+    for (const [x, y] of pool) {
+      if (flies.length >= count) break;
+      const wx = (x + .5) * CS, wy = (y + .5) * CS;
+      if (flies.some((f) => Math.hypot(f.hx - wx, f.hy - wy) < CS * 4.5)) continue;
+      flies.push({ x: wx, y: wy, hx: wx, hy: wy, a: Math.random() * 6.3, ph: Math.random() * 6.3, st: "free", t: 0 });
+    }
     motes = [];
     for (let i = 0; i < 46; i++) motes.push(mote());
     paintRock();
@@ -187,6 +212,23 @@
       game.dying += dt;
       if (game.dying > 1.4) return out();
     }
+    for (const f of flies) {
+      if (f.st === "free") {
+        f.a += (Math.random() - .5) * dt * 4;
+        const back = Math.hypot(f.hx - f.x, f.hy - f.y) > CS * 2.2;
+        if (back) f.a = Math.atan2(f.hy - f.y, f.hx - f.x);
+        const nx = f.x + Math.cos(f.a) * CS * .7 * dt, ny = f.y + Math.sin(f.a) * CS * .7 * dt;
+        if (wallAt(nx, ny)) f.a += Math.PI; else { f.x = nx; f.y = ny; }
+        if (game.mode === "play" && Math.hypot(f.x - me.x, f.y - me.y) < CS * .62) catchFly(f);
+      } else if (f.st === "caught") {
+        // a caught firefly circles the lantern a moment, then fades into it
+        f.t += dt;
+        const a = f.ph + game.t * 2.4, rr = CS * (.55 + .2 * Math.sin(f.t * 3));
+        f.x += (me.x + Math.cos(a) * rr - f.x) * Math.min(1, dt * 6);
+        f.y += (me.y + Math.sin(a) * rr - f.y) * Math.min(1, dt * 6);
+        if (f.t > 2.6) f.st = "gone";
+      }
+    }
     for (const m of motes) {
       m.x += m.vx * dt; m.y += m.vy * dt;
       if (Math.abs(m.x - me.x) > CS * 8 || Math.abs(m.y - me.y) > CS * 6) Object.assign(m, mote());
@@ -194,7 +236,14 @@
     hud();
   }
 
+  function catchFly(f) {
+    f.st = "caught"; f.t = 0;
+    game.total++;
+    game.oil = Math.min(1, game.oil + .17);
+  }
+
   function hud() {
+    $("flies").textContent = game.total;
     $("oilFill").style.transform = "scaleX(" + game.oil.toFixed(3) + ")";
     $("oilMeter").setAttribute("aria-valuenow", Math.round(game.oil * 100));
     $("oil").toggleAttribute("data-low", game.oil < .22 && game.mode === "play");
@@ -229,21 +278,29 @@
     ctx.fillStyle = "#fff0c4"; ctx.beginPath(); ctx.arc(lx, ly, CS * .09, 0, 6.3); ctx.fill();
     ctx.restore();
 
-    // darkness, with a hole where the lantern shines
+    // darkness, with holes: the lantern, each firefly's small glow
     dctx.setTransform(1, 0, 0, 1, 0, 0);
     dctx.globalCompositeOperation = "source-over";
     dctx.clearRect(0, 0, dark.width, dark.height);
     dctx.fillStyle = "rgba(4,3,6,.985)"; dctx.fillRect(0, 0, dark.width, dark.height);
     dctx.globalCompositeOperation = "destination-out";
     hole(me.x, me.y, R, 1);
+    for (const f of flies) if (f.st !== "gone") hole(f.x, f.y, CS * 1.25, .42 * blink(f));
     ctx.drawImage(dark, 0, 0, W, H);
 
-    // light: the lantern's warm tint
+    // light: the lantern's warm tint, the fireflies' sparks
     ctx.globalCompositeOperation = "lighter";
     glow(lx, ly, R * .75, "255,150,60", .22);
     glow(lx, ly, CS * .5, "255,220,150", .5 * Math.min(1, R / CS));
+    for (const f of flies) {
+      if (f.st === "gone") continue;
+      const b = blink(f) * (f.st === "caught" ? Math.max(0, 1 - f.t / 2.6) : 1);
+      glow(f.x, f.y, CS * .55, "200,255,110", .5 * b);
+      glow(f.x, f.y, CS * .13, "245,255,215", .95 * b);
+    }
     ctx.globalCompositeOperation = "source-over";
   }
+  function blink(f) { return reduce ? .85 : .55 + .45 * Math.sin(game.t * 2.3 + f.ph) ** 2; }
   function hole(x, y, r, a) {
     const X = sx(x) * dpr, Y = sy(y) * dpr, rr = r * scale * dpr;
     if (rr <= 0) return;
@@ -270,7 +327,7 @@
 
   function veil(id) { document.querySelectorAll(".veil").forEach((v) => (v.hidden = v.id !== id)); }
   function start() {
-    Object.assign(game, { depth: 1, oil: 1, t: 0, dying: 0 });
+    Object.assign(game, { depth: 1, total: 0, oil: 1, t: 0, dying: 0 });
     newCave(1); camera(true);
     game.mode = "play"; veil(null); keys.clear(); pointer = null;
     cv.focus({ preventScroll: true });
@@ -281,7 +338,7 @@
     game.mode = "title"; cancelAnimationFrame(raf); render();
     $("startTitle").textContent = "The light went out";
     $("startLabel").textContent = "Light it again";
-    $("startText").textContent = "Your lantern burned dry. Light it again: a new cave waits.";
+    $("startText").textContent = "Your lantern burned dry after " + game.total + (game.total === 1 ? " firefly" : " fireflies") + ". Light it again: a new cave waits.";
     veil("vStart"); $("startBtn").focus({ preventScroll: true });
     hud();
   }
@@ -291,5 +348,5 @@
 
   // A first cave already drawn behind the title, so the window is never empty at rest
   newCave(1); hud(); resize(); camera(true); render();
-  window.__lanterne = { game, me, get cave() { return { cols, rows }; } };
+  window.__lanterne = { game, me, get flies() { return flies; }, get cave() { return { cols, rows }; } };
 })();
