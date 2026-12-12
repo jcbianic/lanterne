@@ -7,9 +7,10 @@
   /* ---------- The cave ---------- */
   const CS = 32;                       // a cell, in world units
   const cv = $("cv"), ctx = cv.getContext("2d");
+  const dark = document.createElement("canvas"), dctx = dark.getContext("2d");
   let W = 0, H = 0, dpr = 1, scale = 1, camX = 0, camY = 0;
   let cols = 0, rows = 0, grid = null, rock = null, motes = [];
-  const game = { mode: "title", depth: 1, t: 0 };
+  const game = { mode: "title", depth: 1, oil: 1, t: 0, dying: 0 };
   const me = { x: 0, y: 0, fx: 1, fy: 0, step: 0 };
 
   const idx = (x, y) => y * cols + x;
@@ -129,6 +130,7 @@
     H = Math.round(W < 640 ? Math.min(600, Math.max(420, W * 1.25)) : Math.max(380, Math.min(620, W * .56)));
     dpr = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px";
+    dark.width = cv.width; dark.height = cv.height;
     scale = Math.min(W, H) / ((W < 640 ? 10 : 12) * CS);
     if (game.mode !== "play") { camera(true); render(); }
   }
@@ -153,6 +155,13 @@
   cv.tabIndex = 0;
 
   /* ---------- Update ---------- */
+  // The halo follows the oil: wide when the lantern is full, a few steps wide when it runs dry
+  function radius() {
+    let r = CS * (1.1 + 4.8 * Math.sqrt(Math.max(0, game.oil)));
+    if (game.mode === "dying") r *= Math.max(0, 1 - game.dying / 1.1);
+    if (!reduce) r *= 1 + Math.sin(game.t * 13) * .012 + Math.sin(game.t * 7.3) * .018 + (game.oil < .2 ? (Math.random() - .5) * .08 : 0);
+    return r;
+  }
   function move(dt) {
     let dx = 0, dy = 0;
     keys.forEach((k) => { dx += DIRS[k][0]; dy += DIRS[k][1]; });
@@ -170,11 +179,25 @@
   }
   function update(dt) {
     game.t += dt;
-    if (game.mode === "play") move(dt);
+    if (game.mode === "play") {
+      move(dt);
+      game.oil = Math.max(0, game.oil - dt * (.021 + game.depth * .004));
+      if (game.oil <= 0) { game.mode = "dying"; game.dying = 0; }
+    } else if (game.mode === "dying") {
+      game.dying += dt;
+      if (game.dying > 1.4) return out();
+    }
     for (const m of motes) {
       m.x += m.vx * dt; m.y += m.vy * dt;
       if (Math.abs(m.x - me.x) > CS * 8 || Math.abs(m.y - me.y) > CS * 6) Object.assign(m, mote());
     }
+    hud();
+  }
+
+  function hud() {
+    $("oilFill").style.transform = "scaleX(" + game.oil.toFixed(3) + ")";
+    $("oilMeter").setAttribute("aria-valuenow", Math.round(game.oil * 100));
+    $("oil").toggleAttribute("data-low", game.oil < .22 && game.mode === "play");
   }
 
   /* ---------- Drawing ---------- */
@@ -188,6 +211,7 @@
 
   function render() {
     if (!W || !rock) return;
+    const R = radius();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#050406"; ctx.fillRect(0, 0, W, H);
@@ -205,11 +229,27 @@
     ctx.fillStyle = "#fff0c4"; ctx.beginPath(); ctx.arc(lx, ly, CS * .09, 0, 6.3); ctx.fill();
     ctx.restore();
 
+    // darkness, with a hole where the lantern shines
+    dctx.setTransform(1, 0, 0, 1, 0, 0);
+    dctx.globalCompositeOperation = "source-over";
+    dctx.clearRect(0, 0, dark.width, dark.height);
+    dctx.fillStyle = "rgba(4,3,6,.985)"; dctx.fillRect(0, 0, dark.width, dark.height);
+    dctx.globalCompositeOperation = "destination-out";
+    hole(me.x, me.y, R, 1);
+    ctx.drawImage(dark, 0, 0, W, H);
+
     // light: the lantern's warm tint
     ctx.globalCompositeOperation = "lighter";
-    glow(lx, ly, CS * 3.5, "255,150,60", .18);
-    glow(lx, ly, CS * .5, "255,220,150", .5);
+    glow(lx, ly, R * .75, "255,150,60", .22);
+    glow(lx, ly, CS * .5, "255,220,150", .5 * Math.min(1, R / CS));
     ctx.globalCompositeOperation = "source-over";
+  }
+  function hole(x, y, r, a) {
+    const X = sx(x) * dpr, Y = sy(y) * dpr, rr = r * scale * dpr;
+    if (rr <= 0) return;
+    const g = dctx.createRadialGradient(X, Y, 0, X, Y, rr);
+    g.addColorStop(0, "rgba(0,0,0," + a + ")"); g.addColorStop(.6, "rgba(0,0,0," + a * .96 + ")"); g.addColorStop(.85, "rgba(0,0,0," + a * .55 + ")"); g.addColorStop(1, "rgba(0,0,0,0)");
+    dctx.fillStyle = g; dctx.beginPath(); dctx.arc(X, Y, rr, 0, 6.3); dctx.fill();
   }
   function glow(x, y, r, color, a) {
     const X = sx(x), Y = sy(y), rr = r * scale;
@@ -219,28 +259,37 @@
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, rr, 0, 6.3); ctx.fill();
   }
 
-  /* ---------- Loop: it runs only while you play ---------- */
+  /* ---------- Loop: it runs only while the lantern burns ---------- */
   let raf = 0, last = 0;
   function frame(now) {
     const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
     update(dt);
-    if (game.mode === "play") { camera(); render(); raf = requestAnimationFrame(frame); }
+    if (game.mode === "play" || game.mode === "dying") { camera(); render(); raf = requestAnimationFrame(frame); }
   }
   function loop() { cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame); }
 
   function veil(id) { document.querySelectorAll(".veil").forEach((v) => (v.hidden = v.id !== id)); }
   function start() {
-    Object.assign(game, { depth: 1, t: 0 });
+    Object.assign(game, { depth: 1, oil: 1, t: 0, dying: 0 });
     newCave(1); camera(true);
     game.mode = "play"; veil(null); keys.clear(); pointer = null;
     cv.focus({ preventScroll: true });
-    loop();
+    hud(); loop();
+  }
+  // The light went out: back to the cave's mouth, ready for another try
+  function out() {
+    game.mode = "title"; cancelAnimationFrame(raf); render();
+    $("startTitle").textContent = "The light went out";
+    $("startLabel").textContent = "Light it again";
+    $("startText").textContent = "Your lantern burned dry. Light it again: a new cave waits.";
+    veil("vStart"); $("startBtn").focus({ preventScroll: true });
+    hud();
   }
 
   $("startBtn").addEventListener("click", start);
   new ResizeObserver(() => resize()).observe($("stage"));
 
   // A first cave already drawn behind the title, so the window is never empty at rest
-  newCave(1); resize(); camera(true); render();
+  newCave(1); hud(); resize(); camera(true); render();
   window.__lanterne = { game, me, get cave() { return { cols, rows }; } };
 })();

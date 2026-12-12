@@ -20,20 +20,23 @@
 
 <main>
   <div class="sheet">
+    <div class="hud">
+      <div class="oil" id="oil"><span class="lbl">oil</span><span class="oil__track" role="meter" aria-label="Lantern oil" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="oilMeter"><span class="oil__fill" id="oilFill"></span></span></div>
+    </div>
     <div class="stage" id="stage">
-      <canvas id="cv" aria-label="A cave seen from above. You walk it with a lantern in hand."></canvas>
+      <canvas id="cv" aria-label="A dark cave seen from above. Your lantern lights a circle around you."></canvas>
     </div>
 
     <div class="veil" id="vStart">
       <div class="veil__body">
-        <h2>Into the cave</h2>
-        <p>Every cave is drawn anew. Take your lantern and walk it from end to end.</p>
+        <h2 id="startTitle">Into the dark</h2>
+        <p id="startText">The cave is dark and your lantern is burning down. Walk as far as its light will take you.</p>
         <div class="keys">
           <span class="desk"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</span>
           <span class="desk">or hold the mouse where you want to go</span>
           <span class="touch">Touch and hold where you want to go</span>
         </div>
-        <div class="actions"><button class="btn" id="startBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Enter the cave</button></div>
+        <div class="actions"><button class="btn" id="startBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg><span id="startLabel">Light the lantern</span></button></div>
       </div>
     </div>
   </div>

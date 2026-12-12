@@ -35,6 +35,14 @@ main { max-width: 1120px; margin: 0 auto; padding: 0 24px 48px; }
 
 /* The game: a window onto a dark cave */
 .sheet { position: relative; overflow: clip; border: 1px solid var(--line); border-radius: 18px; background: var(--cave); color: var(--cream); box-shadow: 0 30px 60px -28px rgb(0 0 0 / .9), 0 8px 18px -10px rgb(0 0 0 / .6); }
+.hud { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; gap: 10px 28px; flex-wrap: wrap; padding: 14px 18px; pointer-events: none; background: linear-gradient(rgb(13 10 8 / .85), rgb(13 10 8 / 0)); }
+.hud > * { pointer-events: auto; }
+.lbl { color: var(--cream-3); font-size: 12.5px; font-weight: 500; letter-spacing: .02em; }
+.oil { display: flex; align-items: center; gap: 10px; flex: 1 1 160px; max-width: 280px; }
+.oil__track { position: relative; flex: 1; height: 6px; border-radius: 99px; background: rgb(243 230 207 / .12); overflow: hidden; }
+.oil__fill { position: absolute; inset: 0; transform-origin: left; border-radius: inherit; background: linear-gradient(90deg, var(--amber-2), var(--amber)); }
+.oil[data-low] .oil__fill { animation: low 1s ease-in-out infinite alternate; }
+@keyframes low { to { opacity: .45; } }
 .stage { position: relative; }
 canvas { display: block; width: 100%; touch-action: none; cursor: crosshair; }
 canvas:focus-visible { outline: none; }
@@ -58,6 +66,8 @@ canvas:focus-visible { outline: none; }
   .bar { padding: 16px 16px 14px; }
   .bar h1 { font-size: 34px; }
   main { padding: 0 12px 36px; }
+  .hud { padding: 10px 12px; gap: 6px 18px; }
+  .oil { flex-basis: 100%; max-width: none; }
   .veil h2 { font-size: 46px; }
   .veil p { font-size: 15px; }
   .actions { margin-top: 18px; }
