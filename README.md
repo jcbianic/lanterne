@@ -1,0 +1,27 @@
+# Lanterne
+
+A small cave game that runs in your browser. You carry a lantern through a cave seen from above. Every cave is drawn anew.
+
+## Play
+
+Download or clone this repository, then open `index.html` in your browser. A double-click is enough: there is no build step, no dependency, and no network request.
+
+## Controls
+
+| Action | Keyboard | Mouse or touch |
+|---|---|---|
+| Walk | Arrow keys, or WASD (ZQSD also works) | Hold where you want to go |
+
+## Files
+
+- `index.html`: the page
+- `style.css`: the look
+- `game.js`: the game
+
+The game uses the fonts already on your system.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
+
+Lanterne is the Product of the Lumignon Debussy instance: https://github.com/jcbianic/lumignon

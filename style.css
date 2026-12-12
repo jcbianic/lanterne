@@ -1,0 +1,69 @@
+/* Lanterne: warm rock, amber light, firefly green, passage blue. System fonts only. */
+:root {
+  --cave: #0d0a08; --cave-2: #17120e; --page: #070504;
+  --cream: #f3e6cf; --cream-2: #c9b89c; --cream-3: #a8977d;
+  --amber: #ffb54a; --amber-2: #ff9a2e; --fly: #d8ff7a; --passage: #8fd6ff;
+  --line: rgb(255 181 74 / .14);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background:
+    radial-gradient(70% 45% at 50% 0%, rgb(255 154 46 / .09), transparent 70%),
+    radial-gradient(50% 40% at 0% 100%, rgb(143 214 255 / .05), transparent 70%),
+    var(--page);
+  background-attachment: fixed;
+  color: var(--cream); font: 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased;
+}
+::selection { background: rgb(255 181 74 / .3); color: var(--cream); }
+* { scrollbar-width: thin; scrollbar-color: rgb(243 230 207 / .2) transparent; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; border-radius: 4px; }
+button { font: inherit; color: inherit; }
+kbd { display: inline-block; min-width: 1.7em; padding: 0 .4em; border: 1px solid rgb(243 230 207 / .3); border-bottom-width: 2px; border-radius: 5px; font: 600 12px/1.6 var(--sans); text-align: center; color: var(--cream); background: rgb(243 230 207 / .08); }
+.icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* The top bar: the game's name */
+.bar { display: flex; align-items: baseline; gap: 4px 14px; flex-wrap: wrap; max-width: 1120px; margin: 0 auto; padding: 22px 24px 18px; }
+.bar h1 { margin: 0; font: italic 400 40px/1 var(--serif); letter-spacing: -0.01em; }
+.bar p { margin: 0; color: var(--cream-3); font-size: 14px; }
+
+main { max-width: 1120px; margin: 0 auto; padding: 0 24px 48px; }
+
+/* The game: a window onto a dark cave */
+.sheet { position: relative; overflow: clip; border: 1px solid var(--line); border-radius: 18px; background: var(--cave); color: var(--cream); box-shadow: 0 30px 60px -28px rgb(0 0 0 / .9), 0 8px 18px -10px rgb(0 0 0 / .6); }
+.stage { position: relative; }
+canvas { display: block; width: 100%; touch-action: none; cursor: crosshair; }
+canvas:focus-visible { outline: none; }
+
+.veil { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; padding: 20px; background: radial-gradient(70% 70% at 50% 50%, rgb(13 10 8 / .62), rgb(13 10 8 / .9)); opacity: 1; transition: opacity .5s var(--ease), visibility .5s; }
+.veil[hidden] { display: grid; opacity: 0; visibility: hidden; pointer-events: none; }
+.veil__body { max-width: 540px; text-align: center; transition: transform .6s var(--ease); }
+.veil[hidden] .veil__body { transform: translateY(8px); }
+.veil h2 { margin: 0; font: italic 400 clamp(44px, 7vw, 72px)/.95 var(--serif); letter-spacing: -0.02em; color: var(--cream); text-wrap: balance; }
+.veil p { margin: 14px auto 0; max-width: 44ch; color: var(--cream-2); font-size: 16px; text-wrap: pretty; }
+.keys { margin-top: 18px; color: var(--cream-3); font-size: 13px; line-height: 2.1; }
+.keys span { white-space: nowrap; margin: 0 8px; }
+.actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 24px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 22px; border: 1px solid var(--amber); border-radius: 99px; background: var(--amber); color: #1d1206; font-size: 15px; font-weight: 600; cursor: pointer; transition: transform .2s var(--ease), background-color .2s, box-shadow .2s; box-shadow: 0 10px 30px -12px rgb(255 154 46 / .7); }
+.btn:hover { transform: translateY(-1px); background: #ffc36a; }
+.btn:active { transform: none; }
+
+.foot { margin: 14px 4px 0; color: var(--cream-3); font-size: 13px; }
+
+@media (max-width: 720px) {
+  .bar { padding: 16px 16px 14px; }
+  .bar h1 { font-size: 34px; }
+  main { padding: 0 12px 36px; }
+  .veil h2 { font-size: 46px; }
+  .veil p { font-size: 15px; }
+  .actions { margin-top: 18px; }
+}
+@media (hover: none) { .keys .desk { display: none; } }
+@media (hover: hover) { .keys .touch { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-iteration-count: 1 !important; animation-duration: .01ms !important; transition-duration: .12s !important; }
+}

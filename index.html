@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Lanterne: a small cave game that runs in your browser.">
+<title>Lanterne · a small cave game</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+</svg>
+
+<header class="bar">
+  <h1>Lanterne</h1>
+  <p>a small cave game</p>
+</header>
+
+<main>
+  <div class="sheet">
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="A cave seen from above. You walk it with a lantern in hand."></canvas>
+    </div>
+
+    <div class="veil" id="vStart">
+      <div class="veil__body">
+        <h2>Into the cave</h2>
+        <p>Every cave is drawn anew. Take your lantern and walk it from end to end.</p>
+        <div class="keys">
+          <span class="desk"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</span>
+          <span class="desk">or hold the mouse where you want to go</span>
+          <span class="touch">Touch and hold where you want to go</span>
+        </div>
+        <div class="actions"><button class="btn" id="startBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Enter the cave</button></div>
+      </div>
+    </div>
+  </div>
+
+  <p class="foot">Every cave is drawn anew: no two walks are alike.</p>
+</main>
+
+<script src="game.js"></script>
+</body>
+</html>
