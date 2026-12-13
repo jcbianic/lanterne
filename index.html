@@ -10,6 +10,9 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
 </svg>
 
@@ -20,25 +23,59 @@
 
 <main>
   <div class="sheet">
+    <div class="hud">
+      <div class="stat" title="Fireflies caught in this cave, out of those needed to open the passage"><b class="fly" id="flies">0</b><span class="lbl">/ <span id="need">0</span> fireflies</span></div>
+      <div class="stat"><span class="lbl">depth</span><b id="depth">1</b></div>
+      <div class="oil" id="oil"><span class="lbl">oil</span><span class="oil__track" role="meter" aria-label="Lantern oil" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="oilMeter"><span class="oil__fill" id="oilFill"></span></span></div>
+      <div class="tools">
+        <button class="tool" id="pauseBtn" aria-label="Pause" disabled><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg></button>
+        <button class="tool" id="muteBtn" aria-label="Mute" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg></button>
+      </div>
+    </div>
     <div class="stage" id="stage">
-      <canvas id="cv" aria-label="A cave seen from above. You walk it with a lantern in hand."></canvas>
+      <canvas id="cv" aria-label="A dark cave seen from above. Your lantern lights a circle around you; fireflies glimmer in the dark."></canvas>
     </div>
 
     <div class="veil" id="vStart">
       <div class="veil__body">
-        <h2>Into the cave</h2>
-        <p>Every cave is drawn anew. Take your lantern and walk it from end to end.</p>
+        <h2>Follow the fireflies</h2>
+        <p>The cave is dark and your lantern is burning down. Catch fireflies to keep it lit, then find the passage that leads deeper.</p>
         <div class="keys">
           <span class="desk"><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to walk</span>
           <span class="desk">or hold the mouse where you want to go</span>
           <span class="touch">Touch and hold where you want to go</span>
+          <span class="desk"><kbd>Space</kbd> pause</span>
+          <span class="desk"><kbd>M</kbd> sound</span>
         </div>
-        <div class="actions"><button class="btn" id="startBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Enter the cave</button></div>
+        <div class="actions"><button class="btn" id="startBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Light the lantern</button></div>
+        <div class="best" id="bestStart"></div>
+      </div>
+    </div>
+
+    <div class="veil" id="vPause" hidden>
+      <div class="veil__body">
+        <h2>A quiet moment</h2>
+        <p>The cave waits, and so does your flame. Pick it up whenever you like.</p>
+        <div class="actions"><button class="btn" id="resumeBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Resume</button><button class="btn btn--quiet" id="quitBtn">Give up</button></div>
+      </div>
+    </div>
+
+    <div class="veil" id="vOver" hidden>
+      <div class="veil__body" role="status">
+        <h2>The light went out</h2>
+        <div class="final"><div><b class="fly" id="finalFlies">0</b><span>fireflies</span></div><div><b id="finalDepth">1</b><span id="finalDepthLbl">caves deep</span></div></div>
+        <div class="best" id="overBest"></div>
+        <div class="actions"><button class="btn" id="againBtn"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Light it again</button></div>
       </div>
     </div>
   </div>
 
-  <p class="foot">Every cave is drawn anew: no two walks are alike.</p>
+  <div class="legend" aria-label="What you meet in the cave">
+    <span><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="#d8ff7a" opacity=".18"/><circle cx="10" cy="10" r="4" fill="#d8ff7a" opacity=".45"/><circle cx="10" cy="10" r="2" fill="#f4ffd6"/></svg>a firefly: catch it, it refills your lantern</span>
+    <span><svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="11" rx="7" ry="6" fill="none" stroke="#8fd6ff" stroke-width="1.6"/><ellipse cx="10" cy="11" rx="3.6" ry="3" fill="#8fd6ff" opacity=".5"/></svg>the passage: opens once you have caught enough fireflies, leads deeper</span>
+    <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5c2.6 3.2 4.6 5.6 4.6 8.4a4.6 4.6 0 0 1-9.2 0c0-2.8 2-5.2 4.6-8.4z" fill="#ffb54a"/><path d="M10 9c1 1.2 1.8 2.2 1.8 3.2a1.8 1.8 0 0 1-3.6 0c0-1 .8-2 1.8-3.2z" fill="#fff1c9"/></svg>the oil: burns all the time, faster in deeper caves</span>
+  </div>
+  <p class="foot">Every cave is drawn anew: no two descents are alike.</p>
 </main>
 
 <script src="game.js"></script>
